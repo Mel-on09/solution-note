@@ -782,6 +782,7 @@ function apiSettingsHtml(){
 }
 function vLogin(){
   return '<div class="empty"><h2>問題集ノート</h2><p>問題集の写真を一度だけ保存して、ページや問題番号を選ぶだけでAIに質問できるノートです。Googleアカウントでログインしてください(ログインは1回です)。</p><button class="btn primary" data-act="login">Googleでログイン</button>'
+    +(S.authErr?'<div class="notice warn" style="margin-top:12px;max-width:420px;text-align:left"><b>ログインできませんでした</b><br>'+esc(S.authErr)+'</div>':'')
     +'<p class="muted" style="margin-top:14px;max-width:420px">写真は、あなた自身のGoogleドライブ(アプリ専用の隠しフォルダ)に保存されます。運営者は写真を見られません。教材名・ページ番号・メモ・質問文は、運営者のデータベースに保存されます(他の利用者には見えませんが、運営者は管理画面から見られる立場にあります)。自分で持っている問題集を、自分の勉強のためにだけ撮影してください。ログインのとき、Googleドライブの「このアプリ専用のデータ領域」を使う許可が求められます。</p></div>';
 }
 
@@ -1886,11 +1887,19 @@ async function boot(){
     S.boot='error';S.err='通信ライブラリを読み込めませんでした。ネットワークを確認して、ページを開き直してください。';render();return;
   }
   try{
+    try{
+      var qs=new URLSearchParams(location.search),hs=new URLSearchParams(location.hash.replace(/^#/,''));
+      var ae=qs.get('error_description')||hs.get('error_description')||qs.get('error')||hs.get('error');
+      var hadCode=!!qs.get('code');
+      if(ae)S.authErr=ae.replace(/\+/g,' ');
+      S.hadCode=hadCode;
+      if(ae||hadCode||hs.get('access_token')){history.replaceState(null,'',location.pathname)}
+    }catch(e){}
     SB=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
     var gs=await SB.auth.getSession();
     var sess=gs&&gs.data&&gs.data.session;
     SB.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_OUT'&&S.boot==='ready')location.reload()});
-    if(!sess){S.boot='login';render();return}
+    if(!sess){if(!S.authErr&&S.hadCode)S.authErr='ログインの確認が完了しませんでした(コードの交換に失敗)。';S.boot='login';render();return}
     await start(sess.user,sess);
   }catch(e){
     S.boot='error';S.err='起動に失敗しました。ページを開き直してください。';render();

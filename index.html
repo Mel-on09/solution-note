@@ -1893,11 +1893,12 @@ async function boot(){
       var hadCode=!!qs.get('code');
       if(ae)S.authErr=ae.replace(/\+/g,' ');
       S.hadCode=hadCode;
-      if(ae||hadCode||hs.get('access_token')){history.replaceState(null,'',location.pathname)}
+      if(ae){history.replaceState(null,'',location.pathname)}
     }catch(e){}
     SB=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
     var gs=await SB.auth.getSession();
     var sess=gs&&gs.data&&gs.data.session;
+    try{if(location.search||location.hash)history.replaceState(null,'',location.pathname)}catch(e){}
     SB.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_OUT'&&S.boot==='ready')location.reload()});
     if(!sess){if(!S.authErr&&S.hadCode)S.authErr='ログインの確認が完了しませんでした(コードの交換に失敗)。';S.boot='login';render();return}
     await start(sess.user,sess);
